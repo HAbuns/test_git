@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision OCR - Image Caption Generator</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+            --secondary-gradient: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
+            --dark-bg: #0f0f23;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #ffffff;
+            --text-secondary: #a1a1aa;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.3);
+            --shadow-strong: 0 25px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--dark-bg);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Animated Background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(99, 102, 241, 0.3) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.3) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 80%, rgba(217, 70, 239, 0.2) 0%, transparent 50%);
+            animation: backgroundFloat 20s ease-in-out infinite;
+            z-index: -2;
+        }
+
+        @keyframes backgroundFloat {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(180deg); }
+        }
+
+        /* Floating Orbs */
+        .floating-orbs {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            background: var(--primary-gradient);
+            opacity: 0.1;
+            animation: float 15s infinite ease-in-out;
+            filter: blur(1px);
+        }
+
+        .orb:nth-child(1) { width: 200px; height: 200px; top: 10%; left: 10%; animation-delay: 0s; }
+        .orb:nth-child(2) { width: 150px; height: 150px; top: 70%; left: 80%; animation-delay: 5s; }
+        .orb:nth-child(3) { width: 100px; height: 100px; top: 50%; left: 60%; animation-delay: 10s; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            33% { transform: translateY(-30px) rotate(120deg); }
+            66% { transform: translateY(30px) rotate(240deg); }
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: slideDown 1s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .header h1 {
+            font-size: 4rem;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+            position: relative;
+            animation: glow 3s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            0% { filter: drop-shadow(0 0 20px rgba(99, 102, 241, 0.5)); }
+            100% { filter: drop-shadow(0 0 40px rgba(139, 92, 246, 0.8)); }
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            font-weight: 400;
+        }
+
+        /* Main Content Area */
+        .main-content {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 3rem;
+            box-shadow: var(--shadow-strong);
+            animation: slideUp 1s ease-out 0.3s both;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .main-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: var(--primary-gradient);
+            opacity: 0.5;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Upload Section */
+        .upload-section {
+            margin-bottom: 2rem;
+        }
+
+        /* Upload Method Toggle */
+        .upload-method-toggle {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            justify-content: center;
+        }
+
+        .method-btn {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid var(--glass-border);
+            padding: 0.8rem 1.5rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .method-btn.active {
+            background: var(--primary-gradient);
+            color: var(--text-primary);
+            border-color: transparent;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .method-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.2);
+        }
+
+        /* Upload Options */
+        .upload-option {
+            transition: all 0.5s ease;
+        }
+
+        /* URL Input */
+        .url-input-container {
+            display: flex;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .url-input-container:focus-within {
+            border-color: var(--primary-gradient);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+        }
+
+        .url-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            font-size: 1rem;
+            outline: none;
+            padding: 0.5rem;
+        }
+
+        .url-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .btn-load-url {
+            background: var(--secondary-gradient);
+            color: var(--text-primary);
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .btn-load-url:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .upload-area {
+            border: 2px dashed var(--glass-border);
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .upload-area:hover::before {
+            left: 100%;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-gradient);
+            background: rgba(99, 102, 241, 0.05);
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .upload-area.file-selected {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+            box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+            animation: bounce 2s infinite;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: inline-block;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+
+        .upload-text {
+            color: var(--text-primary);
+            font-size: 1.3rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-hint {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Preview Section */
+        .preview-section {
+            margin: 2rem 0;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+
+        .preview-section.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .preview-image {
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            margin: 0 auto;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+
+        .preview-image:hover {
+            transform: scale(1.02);
+        }
+
+        /* Buttons */
+        .btn {
+            background: var(--primary-gradient);
+            color: var(--text-primary);
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: var(--secondary-gradient);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-center {
+            display: flex;
+            justify-content: center;
+            margin-top: 1.5rem;
+        }
+
+        /* Loading Animation */
+        .loading-container {
+            display: none;
+            text-align: center;
+            padding: 3rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .loading-container.active {
+            display: block;
+        }
+
+        .loading-spinner {
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 2rem;
+            background-image: url('https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExYndzNjNwOHd2aHBwZDFjbzJhZ2o2N25pamJhaG5laTNsMTR0bWU0cCZlcD12MV9naWZzX3NlYXJjaCZjdD1n/wzWxTUiXRQDYc/giphy.gif');
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 50%;
+            position: relative;
+            animation: pulseGlow 2s ease-in-out infinite alternate;
+            box-shadow: 0 0 40px rgba(99, 102, 241, 0.6), 
+                        0 0 80px rgba(139, 92, 246, 0.4),
+                        inset 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+
+        .loading-spinner::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, var(--primary-gradient), transparent, var(--primary-gradient));
+            animation: rotate 2s linear infinite;
+            z-index: -1;
+        }
+
+        .loading-spinner::after {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            animation: shimmer 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulseGlow {
+            0% { 
+                box-shadow: 0 0 40px rgba(99, 102, 241, 0.6), 
+                           0 0 80px rgba(139, 92, 246, 0.4),
+                           inset 0 0 30px rgba(255, 255, 255, 0.1);
+            }
+            100% { 
+                box-shadow: 0 0 60px rgba(217, 70, 239, 0.8), 
+                           0 0 120px rgba(99, 102, 241, 0.6),
+                           inset 0 0 40px rgba(255, 255, 255, 0.2);
+            }
+        }
+
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes shimmer {
+            0% { opacity: 0.3; }
+            100% { opacity: 0.8; }
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: var(--text-primary);
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary-gradient);
+            border-radius: 2px;
+            animation: progressLoad 3s ease-in-out infinite;
+        }
+
+        @keyframes progressLoad {
+            0% { width: 0%; }
+            50% { width: 70%; }
+            100% { width: 100%; }
+        }
+
+        /* Results Section */
+        .result-section {
+            display: none;
+            animation: fadeIn 0.8s ease;
+        }
+
+        .result-section.active {
+            display: block;
+        }
+
+        .result-image {
+            width: 100%;
+            max-width: 500px;
+            height: auto;
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            margin: 0 auto 2rem;
+            display: block;
+            transition: transform 0.3s ease;
+        }
+
+        .result-image:hover {
+            transform: scale(1.02);
+        }
+
+        .caption-container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 2rem;
+            margin: 2rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .caption-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--primary-gradient);
+        }
+
+        .caption-title {
+            color: var(--text-primary);
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .caption-text {
+            color: var(--text-secondary);
+            line-height: 1.7;
+            font-size: 1rem;
+            white-space: pre-wrap;
+        }
+
+        /* Hidden Input */
+        input[type="file"] {
+            display: none;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 2.5rem;
+            }
+
+            .main-content {
+                padding: 2rem;
+            }
+
+            .upload-area {
+                padding: 2rem;
+            }
+
+            .upload-icon {
+                font-size: 3rem;
+            }
+
+            .upload-text {
+                font-size: 1.1rem;
+            }
+
+            .btn {
+                padding: 0.8rem 1.5rem;
+                font-size: 1rem;
+            }
+        }
+
+        /* Utility Classes */
+        .fadeIn {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="floating-orbs">
+        <div class="orb"></div>
+        <div class="orb"></div>
+        <div class="orb"></div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>🔮 AI Vision OCR</h1>
+            <p>Transform your images into detailed descriptions with AI</p>
+        </div>
+
+        <div class="main-content">
+            <form id="uploadForm" method="POST" enctype="multipart/form-data">
+                <div class="upload-section">
+                    <!-- Upload Method Toggle -->
+                    <div class="upload-method-toggle">
+                        <button type="button" class="method-btn active" id="fileBtn">📁 Upload File</button>
+                        <button type="button" class="method-btn" id="urlBtn">🔗 Image URL</button>
+                    </div>
+
+                    <!-- File Upload Section -->
+                    <div class="upload-option" id="fileUpload">
+                        <div class="upload-area" onclick="document.getElementById('imageInput').click()">
+                            <div class="upload-icon">📸</div>
+                            <div class="upload-text">Click to upload an image</div>
+                            <div class="upload-hint">Supports JPG, PNG, GIF up to 10MB</div>
+                        </div>
+                        <input type="file" id="imageInput" name="image" accept="image/*" />
+                    </div>
+
+                    <!-- URL Input Section -->
+                    <div class="upload-option hidden" id="urlUpload">
+                        <div class="url-input-container">
+                            <input type="url" id="imageUrl" name="image_url" placeholder="Enter image URL (e.g., https://example.com/image.jpg)" class="url-input" />
+                            <button type="button" id="loadUrlBtn" class="btn-load-url">Load</button>
+                        </div>
+                    </div>
+                    
+                    <div class="preview-section" id="previewSection">
+                        <img id="previewImage" class="preview-image" alt="Preview" />
+                    </div>
+
+                    <div class="btn-center">
+                        <button type="submit" class="btn" id="submitBtn">
+                            <span>✨</span>
+                            <span>Generate Caption</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="loading-container" id="loadingContainer">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">AI is analyzing your image...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="result-section" id="resultSection">
+                {% if image_path %}
+                <div class="text-center">
+                    <img src="{{ image_path }}" alt="Uploaded image" class="result-image" />
+                </div>
+                {% endif %}
+
+                {% if caption %}
+                <div class="caption-container">
+                    <div class="caption-title">
+                        <span>📝</span>
+                        <span>Generated Caption:</span>
+                    </div>
+                    <div class="caption-text">{{ caption }}</div>
+                </div>
+                <div class="btn-center">
+                    <button class="btn btn-secondary" onclick="resetForm()">
+                        <span>🔄</span>
+                        <span>Upload Another Image</span>
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const imageInput = document.getElementById('imageInput');
+        const imageUrl = document.getElementById('imageUrl');
+        const uploadArea = document.querySelector('.upload-area');
+        const previewSection = document.getElementById('previewSection');
+        const previewImage = document.getElementById('previewImage');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const loadingContainer = document.getElementById('loadingContainer');
+        const resultSection = document.getElementById('resultSection');
+        
+        // Toggle elements
+        const fileBtn = document.getElementById('fileBtn');
+        const urlBtn = document.getElementById('urlBtn');
+        const fileUpload = document.getElementById('fileUpload');
+        const urlUpload = document.getElementById('urlUpload');
+        const loadUrlBtn = document.getElementById('loadUrlBtn');
+
+        // Upload method toggle
+        fileBtn.addEventListener('click', function() {
+            fileBtn.classList.add('active');
+            urlBtn.classList.remove('active');
+            fileUpload.classList.remove('hidden');
+            urlUpload.classList.add('hidden');
+            clearPreview();
+        });
+
+        urlBtn.addEventListener('click', function() {
+            urlBtn.classList.add('active');
+            fileBtn.classList.remove('active');
+            urlUpload.classList.remove('hidden');
+            fileUpload.classList.add('hidden');
+            clearPreview();
+        });
+
+        // Load URL image
+        loadUrlBtn.addEventListener('click', function() {
+            const url = imageUrl.value.trim();
+            if (!url) {
+                showError('Please enter an image URL');
+                return;
+            }
+
+            // Show preview from URL
+            previewImage.src = url;
+            previewImage.onload = function() {
+                previewSection.classList.add('active');
+                updateUploadArea('URL loaded successfully!', '🔗');
+            };
+            previewImage.onerror = function() {
+                showError('Failed to load image from URL');
+                clearPreview();
+            };
+        });
+
+        function clearPreview() {
+            previewSection.classList.remove('active');
+            uploadArea.classList.remove('file-selected');
+            uploadArea.innerHTML = `
+                <div class="upload-icon">📸</div>
+                <div class="upload-text">Click to upload an image</div>
+                <div class="upload-hint">Supports JPG, PNG, GIF up to 10MB</div>
+            `;
+            imageInput.value = '';
+            imageUrl.value = '';
+            resultSection.classList.remove('active');
+        }
+
+        function updateUploadArea(text, icon) {
+            uploadArea.innerHTML = `
+                <div class="upload-icon">${icon}</div>
+                <div class="upload-text">${text}</div>
+                <div class="upload-hint">Ready to generate caption!</div>
+            `;
+            uploadArea.classList.add('file-selected');
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.style.cssText = `
+                background: rgba(239, 68, 68, 0.1);
+                border: 1px solid rgba(239, 68, 68, 0.3);
+                color: var(--text-primary);
+                padding: 1rem;
+                border-radius: 12px;
+                margin-top: 1rem;
+                text-align: center;
+            `;
+            errorDiv.innerHTML = `❌ ${message}`;
+            
+            document.querySelector('.upload-section').appendChild(errorDiv);
+            setTimeout(() => errorDiv.remove(), 5000);
+        }
+
+        // File input handler
+        imageInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            
+            if (file) {
+                updateUploadArea(`File selected: ${file.name}`, '✅');
+
+                // Show preview
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    previewSection.classList.add('active');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Form submission handler
+        uploadForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+            
+            // Keep preview visible and show loading
+            submitBtn.disabled = true;
+            loadingContainer.classList.add('active');
+            resultSection.classList.remove('active');
+
+            fetch('/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update result section with only caption (no duplicate image)
+                    resultSection.innerHTML = `
+                        <div class="caption-container">
+                            <div class="caption-title">
+                                <span>📝</span>
+                                <span>Generated Caption:</span>
+                            </div>
+                            <div class="caption-text">${data.caption}</div>
+                        </div>
+                        <div class="btn-center">
+                            <button class="btn btn-secondary" onclick="resetForm()">
+                                <span>🔄</span>
+                                <span>Upload Another Image</span>
+                            </button>
+                        </div>
+                    `;
+                    resultSection.classList.add('active');
+                } else {
+                    throw new Error(data.error || 'Unknown error');
+                }
+
+                loadingContainer.classList.remove('active');
+                submitBtn.disabled = false;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                loadingContainer.classList.remove('active');
+                submitBtn.disabled = false;
+                
+                // Show error message
+                const errorDiv = document.createElement('div');
+                errorDiv.style.cssText = `
+                    background: rgba(239, 68, 68, 0.1);
+                    border: 1px solid rgba(239, 68, 68, 0.3);
+                    color: var(--text-primary);
+                    padding: 1rem;
+                    border-radius: 12px;
+                    margin-top: 1rem;
+                    text-align: center;
+                `;
+                errorDiv.innerHTML = '❌ An error occurred. Please try again.';
+                
+                document.querySelector('.upload-section').appendChild(errorDiv);
+                setTimeout(() => errorDiv.remove(), 5000);
+            });
+        });
+
+        // Reset form function
+        function resetForm() {
+            uploadForm.reset();
+            clearPreview();
+            
+            // Reset to file upload mode
+            fileBtn.classList.add('active');
+            urlBtn.classList.remove('active');
+            fileUpload.classList.remove('hidden');
+            urlUpload.classList.add('hidden');
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Show result section if there's content
+            if (resultSection.innerHTML.trim()) {
+                resultSection.classList.add('active');
+            }
+
+            // Add smooth scrolling
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+        });
+
+        // Add keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'u') {
+                e.preventDefault();
+                imageInput.click();
+            }
+        });
+    </script>
+</body>
+</html>

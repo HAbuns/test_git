@@ -1,0 +1,7 @@
+transformers==4.44.2 
+bitsandbytes
+huggingface_hub
+flask 
+flask-cors 
+pyngork 
+flash_attn
